@@ -1,0 +1,19 @@
+# Environment files
+.env
+
+# Databases
+*.sqlite
+*.db
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest / Cache files
+.pytest_cache/
+.cache/
+
+# Local workspace files
+.vscode/
+.idea/

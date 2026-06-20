@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Transaction Ingestion Pipeline Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="glow-bg bg-1"></div>
+    <div class="glow-bg bg-2"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <div class="logo-icon"><i data-lucide="cpu"></i></div>
+                <div class="logo-text">
+                    <h1>Alemeno AI</h1>
+                    <span>Transaction Pipeline</span>
+                </div>
+            </div>
+
+            <!-- Upload Dropzone Card -->
+            <div class="card upload-card">
+                <h2>Upload Raw CSV</h2>
+                <div class="dropzone" id="dropzone">
+                    <input type="file" id="file-input" accept=".csv" class="file-input">
+                    <i data-lucide="upload-cloud" class="upload-icon"></i>
+                    <p class="primary-text">Drag & drop your CSV file here</p>
+                    <p class="secondary-text">or click to browse from files</p>
+                    <p class="file-spec">Support: transactions.csv (max 10MB)</p>
+                </div>
+                <div id="upload-status" class="upload-status hidden">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <span id="status-text">Uploading...</span>
+                </div>
+            </div>
+
+            <!-- History Card -->
+            <div class="card history-card">
+                <div class="card-header">
+                    <h2>Job History</h2>
+                    <button class="icon-btn" id="refresh-jobs-btn" title="Refresh Jobs">
+                        <i data-lucide="rotate-cw"></i>
+                    </button>
+                </div>
+                <div class="job-list-container" id="job-list-container">
+                    <!-- Dynamic jobs will populate here -->
+                    <div class="empty-state">
+                        <i data-lucide="inbox"></i>
+                        <p>No jobs submitted yet</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Details Dashboard Panel -->
+        <main class="main-content">
+            <!-- Empty/Welcome State -->
+            <div class="panel-state" id="welcome-state">
+                <div class="state-content">
+                    <div class="state-icon"><i data-lucide="wallet-cards"></i></div>
+                    <h2>Welcome to Transaction Analytics</h2>
+                    <p>Upload a raw transaction database export CSV or select a past job from the sidebar history list to review ingestion, LLM classification, and statistical anomaly insights.</p>
+                </div>
+            </div>
+
+            <!-- Processing / Polling State -->
+            <div class="panel-state hidden" id="processing-state">
+                <div class="state-content">
+                    <div class="spinner"></div>
+                    <h2 id="processing-title">Processing Ingestion Job</h2>
+                    <p id="processing-desc">Deduplicating rows, cleaning currencies, running statistical anomaly checks, and prompting Gemini 1.5 Flash...</p>
+                </div>
+            </div>
+
+            <!-- Dashboard Analytics Panel (Visible when Completed) -->
+            <div class="dashboard-panel hidden" id="dashboard-panel">
+                <header class="dashboard-header">
+                    <div>
+                        <div class="job-id-badge">Job ID: <span id="job-id-text">UUID</span></div>
+                        <h2 id="job-filename-title">transactions.csv</h2>
+                    </div>
+                    <div class="status-pill completed"><i data-lucide="check-circle-2"></i> Completed</div>
+                </header>
+
+                <!-- Metrics Grid -->
+                <section class="metrics-grid">
+                    <div class="card metric-card">
+                        <div class="metric-icon val-raw"><i data-lucide="file-spreadsheet"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Raw Ingested Rows</span>
+                            <span class="metric-val" id="metric-raw-rows">0</span>
+                        </div>
+                    </div>
+                    <div class="card metric-card">
+                        <div class="metric-icon val-clean"><i data-lucide="sparkles"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Cleaned Rows (Deduplicated)</span>
+                            <span class="metric-val" id="metric-clean-rows">0</span>
+                        </div>
+                    </div>
+                    <div class="card metric-card">
+                        <div class="metric-icon val-spend"><i data-lucide="coins"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Total Spend (INR eq.)</span>
+                            <span class="metric-val" id="metric-total-spend">₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="card metric-card" id="metric-anomaly-container">
+                        <div class="metric-icon val-anomaly"><i data-lucide="alert-triangle"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Flagged Anomalies</span>
+                            <span class="metric-val" id="metric-anomalies">0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Mid Row: AI Insight & Category Spend Chart -->
+                <div class="dashboard-mid-row">
+                    <!-- Gemini AI Summary Narrative -->
+                    <div class="card ai-card">
+                        <div class="ai-badge">
+                            <i data-lucide="sparkles"></i>
+                            <span>Gemini AI Narrative Report</span>
+                        </div>
+                        <div class="ai-content">
+                            <p id="ai-narrative">Narrative analysis loading...</p>
+                        </div>
+                        <div class="ai-footer">
+                            <div class="risk-indicator">
+                                <span class="lbl">Risk Assessment:</span>
+                                <span class="risk-tag" id="risk-tag">LOW</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category Breakdown (Chart.js) -->
+                    <div class="card chart-card">
+                        <h2>Category Spend (INR eq.)</h2>
+                        <div class="chart-container">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top 3 Merchants & Anomalies Grid -->
+                <div class="dashboard-secondary-row">
+                    <!-- Top Merchants Card -->
+                    <div class="card top-merchants-card">
+                        <h2>Top Merchants Spend</h2>
+                        <div class="merchant-list" id="top-merchants-list">
+                            <!-- Dynamic merchants go here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transactions details view -->
+                <section class="card details-section">
+                    <div class="tab-header">
+                        <div class="tabs">
+                            <button class="tab-btn active" data-tab="anomalies-tab">Flagged Anomalies (<span id="anomalies-count-tab">0</span>)</button>
+                            <button class="tab-btn" data-tab="all-txs-tab">Cleaned Transaction Database (<span id="cleaned-count-tab">0</span>)</button>
+                        </div>
+                        <div class="search-box">
+                            <i data-lucide="search"></i>
+                            <input type="text" id="tx-search-input" placeholder="Search merchant, ID, account...">
+                        </div>
+                    </div>
+
+                    <div class="tab-content active" id="anomalies-tab">
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Txn ID</th>
+                                        <th>Date</th>
+                                        <th>Account</th>
+                                        <th>Merchant</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Category</th>
+                                        <th>Flag Trigger</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="anomalies-table-body">
+                                    <!-- Rows go here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="all-txs-tab">
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Txn ID</th>
+                                        <th>Date</th>
+                                        <th>Account</th>
+                                        <th>Merchant</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Category</th>
+                                        <th>Anomaly?</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="all-txs-table-body">
+                                    <!-- Rows go here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
